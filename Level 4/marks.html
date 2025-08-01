@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+        function sum(){
+            var a,b,c,d,e,p,g;
+          a= parseInt(document.my.first.value)
+          b= parseInt(document.my.second.value)
+          c= parseInt(document.my.third.value)
+          d= parseInt(document.my.fourth.value)
+          e=a+b+c+d;
+          p=e/4;
+          document.my.fif.value=p;
+          
+        }
+    </script>
+    <link rel="stylesheet" href=form.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <form name="my">
+        Maths:<input type="text" name="first"><br>
+        physics:<input type="text" name="second"><br>
+        Chemistry:<input type="text" name="third"><br>
+        Biology<input type="text" name="fourth"><br>
+        
+        percentage:<input type="text" name="fif" ><br>
+        grade:<input type="text" name="six"><br>
+        <input type="button" name="result" onclick="sum();" value="Show">
+        
+    </form>
+    
+</body>
+</html>

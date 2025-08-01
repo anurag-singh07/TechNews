@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Tracker Pro</title>
+    <!-- Loading React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom CSS */
+        :root {
+            --primary: #4f46e5;
+            --secondary: #06b6d4;
+            --dark: #1e293b;
+            --light: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f5f9;
+            color: var(--dark);
+        }
+
+        .card {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+
+        .status-applied {
+            background-color: #93c5fd;
+            color: #1e3a8a;
+        }
+
+        .status-interview {
+            background-color: #a7f3d0;
+            color: #064e3b;
+        }
+
+        .status-offer {
+            background-color: #bae6fd;
+            color: #0c4a6e;
+        }
+
+        .status-rejected {
+            background-color: #fca5a5;
+            color: #7f1d1d;
+        }
+
+        .status-accepted {
+            background-color: #86efac;
+            color: #166534;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: slideIn 0.5s forwards, fadeOut 0.5s forwards 2.5s;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        /* Gradient background for header */
+        .gradient-bg {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        /* Loading spinner */
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Main App Component
+        function App() {
+            const [jobs, setJobs] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [showForm, setShowForm] = useState(false);
+            const [notification, setNotification] = useState(null);
+            const [filter, setFilter] = useState('all');
+            const [searchTerm, setSearchTerm] = useState('');
+            const [editingJob, setEditingJob] = useState(null);
+            const [darkMode, setDarkMode] = useState(false);
+
+            // Form state
+            const [formData, setFormData] = useState({
+                company: '',
+                position: '',
+                status: 'applied',
+                appliedDate: new Date().toISOString().split('T')[0],
+                notes: '',
+                jobUrl: '',
+                contactName: '',
+                contactEmail: '',
+                nextSteps: '',
+            });
+
+            // Load jobs from localStorage on component mount
+            useEffect(() => {
+                const savedJobs = localStorage.getItem('jobTrackerProJobs');
+                if (savedJobs) {
+                    setJobs(JSON.parse(savedJobs));
+                }
+                setLoading(false);
+                
+                // Check for dark mode preference
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                setDarkMode(isDark);
+            }, []);
+
+            // Save jobs to localStorage whenever they change
+            useEffect(() => {
+                localStorage.setItem('jobTrackerProJobs', JSON.stringify(jobs));
+            }, [jobs]);
+
+            // Show notification for 3 seconds
+            useEffect(() => {
+                if (notification) {
+                    const timer = setTimeout(() => {
+                        setNotification(null);
+                    }, 3000);
+                    return () => clearTimeout(timer);
+                }
+            }, [notification]);
+
+            // Handle form input changes
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({
+                    ...prev,
+                    [name]: value
+                }));
+            };
+
+            // Handle form submission
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                if (editingJob) {
+                    // Update existing job
+                    const updatedJobs = jobs.map(job => 
+                        job.id === editingJob.id ? { ...formData, id: job.id } : job
+                    );
+                    setJobs(updatedJobs);
+                    setNotification({ message: 'Job updated successfully!', type: 'success' });
+                } else {
+                    // Add new job
+                    const newJob = {
+                        ...formData,
+                        id: Date.now().toString(),
+                    };
+                    setJobs([...jobs, newJob]);
+                    setNotification({ message: 'Job added successfully!', type: 'success' });
+                }
+                
+                // Reset form
+                setFormData({
+                    company: '',
+                    position: '',
+                    status: 'applied',
+                    appliedDate: new Date().toISOString().split('T')[0],
+                    notes: '',
+                    jobUrl: '',
+                    contactName: '',
+                    contactEmail: '',
+                    nextSteps: '',
+                });
+                setEditingJob(null);
+                setShowForm(false);
+            };
+
+            // Delete a job
+            const deleteJob = (id) => {
+                setJobs(jobs.filter(job => job.id !== id));
+                setNotification({ message: 'Job deleted successfully!', type: 'success' });
+            };
+
+            // Edit a job
+            const editJob = (job) => {
+                setFormData(job);
+                setEditingJob(job);
+                setShowForm(true);
+            };
+
+            // Toggle dark mode
+            const toggleDarkMode = () => {
+                setDarkMode(!darkMode);
+            };
+
+            // Filter and search jobs
+            const filteredJobs = jobs.filter(job => {
+                const matchesFilter = filter === 'all' || job.status === filter;
+                const matchesSearch = 
+                    job.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    job.position.toLowerCase().includes(searchTerm.toLowerCase());
+                return matchesFilter && matchesSearch;
+            });
+
+            return (
+                <div className={`min-h-screen ${darkMode ? 'bg-slate-900 text-white' : 'bg-gray-100'}`}>
+                    {/* Header */}
+                    <header className="gradient-bg text-white shadow-lg">
+                        <div className="container mx-auto px-4 py-6">
+                            <div className="flex justify-between items-center">
+                                <div className="flex items-center space-x-2">
+                                    <i className="fas fa-briefcase text-2xl"></i>
+                                    <h1 className="text-2xl font-bold">Job Tracker Pro</h1>
+                                </div>
+                                <div className="flex items-center space-x-4">
+                                    <button 
+                                        onClick={toggleDarkMode}
+                                        className="p-2 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors"
+                                    >
+                                        {darkMode ? (
+                                            <i className="fas fa-sun"></i>
+                                        ) : (
+                                            <i className="fas fa-moon"></i>
+                                        )}
+                                    </button>
+                                    <button 
+                                        onClick={() => setShowForm(true)}
+                                        className="bg-white text-indigo-600 px-4 py-2 rounded-lg font-medium hover:bg-opacity-90 transition-colors flex items-center"
+                                    >
+                                        <i className="fas fa-plus mr-2"></i> Add Job
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="container mx-auto px-4 py-8">
+                        {/* Search and Filter */}
+                        <div className={`mb-8 p-6 rounded-xl shadow ${darkMode ? 'bg-slate-800' : 'bg-white'}`}>
+                            <div className="flex flex-col md:flex-row md:items-center md:space-x-4 space-y-4 md:space-y-0">
+                                <div className="flex-1">
+                                    <label htmlFor="search" className="block text-sm font-medium mb-1">
+                                        Search Jobs
+                                    </label>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <i className="fas fa-search text-gray-400"></i>
+                                        </div>
+                                        <input
+                                            id="search"
+                                            type="text"
+                                            placeholder="Search by company or position..."
+                                            className={`pl-10 w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                            value={searchTerm}
+                                            onChange={(e) => setSearchTerm(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label htmlFor="filter" className="block text-sm font-medium mb-1">
+                                        Filter by Status
+                                    </label>
+                                    <select
+                                        id="filter"
+                                        className={`rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                        value={filter}
+                                        onChange={(e) => setFilter(e.target.value)}
+                                    >
+                                        <option value="all">All Jobs</option>
+                                        <option value="applied">Applied</option>
+                                        <option value="interview">Interview</option>
+                                        <option value="offer">Offer</option>
+                                        <option value="rejected">Rejected</option>
+                                        <option value="accepted">Accepted</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Stats Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+                            <StatCard 
+                                title="Total Jobs"
+                                value={jobs.length}
+                                icon="fa-briefcase"
+                                color="text-indigo-500"
+                                darkMode={darkMode}
+                            />
+                            <StatCard 
+                                title="Applied"
+                                value={jobs.filter(job => job.status === 'applied').length}
+                                icon="fa-paper-plane"
+                                color="text-blue-500"
+                                darkMode={darkMode}
+                            />
+                            <StatCard 
+                                title="Interview"
+                                value={jobs.filter(job => job.status === 'interview').length}
+                                icon="fa-comments"
+                                color="text-green-500"
+                                darkMode={darkMode}
+                            />
+                            <StatCard 
+                                title="Offer"
+                                value={jobs.filter(job => job.status === 'offer').length}
+                                icon="fa-thumbs-up"
+                                color="text-purple-500"
+                                darkMode={darkMode}
+                            />
+                            <StatCard 
+                                title="Rejected"
+                                value={jobs.filter(job => job.status === 'rejected').length}
+                                icon="fa-times"
+                                color="text-red-500"
+                                darkMode={darkMode}
+                            />
+                        </div>
+
+                        {/* Jobs List */}
+                        {loading ? (
+                            <div className="flex justify-center py-20">
+                                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
+                            </div>
+                        ) : filteredJobs.length === 0 ? (
+                            <div className={`text-center py-12 rounded-xl shadow ${darkMode ? 'bg-slate-800' : 'bg-white'}`}>
+                                {jobs.length === 0 ? (
+                                    <>
+                                        <img 
+                                            src="https://placehold.co/300x200?text=No+Jobs+Yet" 
+                                            alt="No jobs added yet - empty clipboard with pen"
+                                            className="mx-auto mb-4 rounded-lg"
+                                        />
+                                        <h3 className="text-xl font-semibold mb-2">No Jobs Added Yet</h3>
+                                        <p className="mb-4">Click the "Add Job" button to start tracking your job applications.</p>
+                                        <button
+                                            onClick={() => setShowForm(true)}
+                                            className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+                                        >
+                                            Add Your First Job
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <i className="fas fa-search fa-3x text-gray-400 mb-4"></i>
+                                        <h3 className="text-xl font-semibold mb-2">No Jobs Found</h3>
+                                        <p className="mb-4">Try adjusting your search or filter criteria.</p>
+                                        <button
+                                            onClick={() => {
+                                                setSearchTerm('');
+                                                setFilter('all');
+                                            }}
+                                            className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+                                        >
+                                            Reset Filters
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {filteredJobs.map(job => (
+                                    <JobCard 
+                                        key={job.id}
+                                        job={job}
+                                        onDelete={() => deleteJob(job.id)}
+                                        onEdit={() => editJob(job)}
+                                        darkMode={darkMode}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Add/Edit Job Form Modal */}
+                    {showForm && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className={`rounded-xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto m-4 ${darkMode ? 'bg-slate-800' : 'bg-white'}`}>
+                                <div className="p-6">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h2 className="text-xl font-bold">
+                                            {editingJob ? 'Edit Job Application' : 'Add New Job Application'}
+                                        </h2>
+                                        <button 
+                                            onClick={() => {
+                                                setShowForm(false);
+                                                setEditingJob(null);
+                                                setFormData({
+                                                    company: '',
+                                                    position: '',
+                                                    status: 'applied',
+                                                    appliedDate: new Date().toISOString().split('T')[0],
+                                                    notes: '',
+                                                    jobUrl: '',
+                                                    contactName: '',
+                                                    contactEmail: '',
+                                                    nextSteps: '',
+                                                });
+                                            }}
+                                            className="text-gray-500 hover:text-gray-700 focus:outline-none"
+                                        >
+                                            <i className="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                    
+                                    <form onSubmit={handleSubmit}>
+                                        <div className="space-y-4">
+                                            <div>
+                                                <label htmlFor="company" className="block text-sm font-medium mb-1">
+                                                    Company Name *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    id="company"
+                                                    name="company"
+                                                    required
+                                                    className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                    value={formData.company}
+                                                    onChange={handleChange}
+                                                />
+                                            </div>
+                                            
+                                            <div>
+                                                <label htmlFor="position" className="block text-sm font-medium mb-1">
+                                                    Position *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    id="position"
+                                                    name="position"
+                                                    required
+                                                    className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                    value={formData.position}
+                                                    onChange={handleChange}
+                                                />
+                                            </div>
+                                            
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label htmlFor="status" className="block text-sm font-medium mb-1">
+                                                        Status
+                                                    </label>
+                                                    <select
+                                                        id="status"
+                                                        name="status"
+                                                        className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                        value={formData.status}
+                                                        onChange={handleChange}
+                                                    >
+                                                        <option value="applied">Applied</option>
+                                                        <option value="interview">Interview</option>
+                                                        <option value="offer">Offer</option>
+                                                        <option value="rejected">Rejected</option>
+                                                        <option value="accepted">Accepted</option>
+                                                    </select>
+                                                </div>
+                                                
+                                                <div>
+                                                    <label htmlFor="appliedDate" className="block text-sm font-medium mb-1">
+                                                        Application Date *
+                                                    </label>
+                                                    <input
+                                                        type="date"
+                                                        id="appliedDate"
+                                                        name="appliedDate"
+                                                        required
+                                                        className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                        value={formData.appliedDate}
+                                                        onChange={handleChange}
+                                                    />
+                                                </div>
+                                            </div>
+                                            
+                                            <div>
+                                                <label htmlFor="jobUrl" className="block text-sm font-medium mb-1">
+                                                    Job Posting URL
+                                                </label>
+                                                <input
+                                                    type="url"
+                                                    id="jobUrl"
+                                                    name="jobUrl"
+                                                    className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                    value={formData.jobUrl}
+                                                    onChange={handleChange}
+                                                    placeholder="https://example.com/job-posting"
+                                                />
+                                            </div>
+                                            
+                                            <div>
+                                                <label htmlFor="notes" className="block text-sm font-medium mb-1">
+                                                    Notes
+                                                </label>
+                                                <textarea
+                                                    id="notes"
+                                                    name="notes"
+                                                    rows="3"
+                                                    className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                    value={formData.notes}
+                                                    onChange={handleChange}
+                                                ></textarea>
+                                            </div>
+                                            
+                                            <div className="border-t pt-4">
+                                                <h3 className="text-lg font-medium mb-3">Contact Information</h3>
+                                                
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label htmlFor="contactName" className="block text-sm font-medium mb-1">
+                                                            Contact Name
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            id="contactName"
+                                                            name="contactName"
+                                                            className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                            value={formData.contactName}
+                                                            onChange={handleChange}
+                                                        />
+                                                    </div>
+                                                    
+                                                    <div>
+                                                        <label htmlFor="contactEmail" className="block text-sm font-medium mb-1">
+                                                            Contact Email
+                                                        </label>
+                                                        <input
+                                                            type="email"
+                                                            id="contactEmail"
+                                                            name="contactEmail"
+                                                            className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                            value={formData.contactEmail}
+                                                            onChange={handleChange}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                
+                                                <div className="mt-4">
+                                                    <label htmlFor="nextSteps" className="block text-sm font-medium mb-1">
+                                                        Next Steps
+                                                    </label>
+                                                    <textarea
+                                                        id="nextSteps"
+                                                        name="nextSteps"
+                                                        rows="2"
+                                                        className={`w-full rounded-lg py-2 px-3 border ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300'}`}
+                                                        value={formData.nextSteps}
+                                                        onChange={handleChange}
+                                                        placeholder="Follow up in 1 week..."
+                                                    ></textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="mt-6 flex justify-end space-x-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowForm(false);
+                                                    setEditingJob(null);
+                                                    setFormData({
+                                                        company: '',
+                                                        position: '',
+                                                        status: 'applied',
+                                                        appliedDate: new Date().toISOString().split('T')[0],
+                                                        notes: '',
+                                                        jobUrl: '',
+                                                        contactName: '',
+                                                        contactEmail: '',
+                                                        nextSteps: '',
+                                                    });
+                                                }}
+                                                className="px-4 py-2 rounded-lg border border-gray-300 font-medium hover:bg-gray-100 transition-colors"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+                                            >
+                                                {editingJob ? 'Update Job' : 'Add Job'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Notification */}
+                    {notification && (
+                        <div className="notification">
+                            <div className={`px-4 py-3 rounded-lg shadow-lg flex items-center ${notification.type === 'success' ? 'bg-green-500' : 'bg-red-500'} text-white`}>
+                                <i className={`fas ${notification.type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-3`}></i>
+                                <span>{notification.message}</span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Stat Card Component
+        function StatCard({ title, value, icon, color, darkMode }) {
+            return (
+                <div className={`p-4 rounded-xl shadow ${darkMode ? 'bg-slate-800' : 'bg-white'}`}>
+                    <div className="flex items-start justify-between">
+                        <div>
+                            <h3 className={`font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>{title}</h3>
+                            <p className="text-2xl font-bold mt-1">{value}</p>
+                        </div>
+                        <div className={`text-3xl ${color}`}>
+                            <i className={`fas ${icon}`}></i>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Job Card Component
+        function JobCard({ job, onDelete, onEdit, darkMode }) {
+            const statusClass = `status-badge status-${job.status}`;
+            
+            return (
+                <div className={`card rounded-xl overflow-hidden shadow ${darkMode ? 'bg-slate-800' : 'bg-white'}`}>
+                    <div className="gradient-bg px-4 py-3 text-white">
+                        <div className="flex justify-between items-center">
+                            <h3 className="font-semibold truncate">{job.company}</h3>
+                            <div className={statusClass}>
+                                {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
+                            </div>
+                        </div>
+                        <p className="text-sm opacity-90">{job.position}</p>
+                    </div>
+                    
+                    <div className="p-4">
+                        <div className="flex justify-between text-sm mb-3">
+                            <div>
+                                <span className={`font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>Applied:</span>{' '}
+                                {new Date(job.appliedDate).toLocaleDateString()}
+                            </div>
+                            {job.jobUrl && (
+                                <a 
+                                    href={job.jobUrl} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-indigo-500 hover:text-indigo-700"
+                                    title="View Job Posting"
+                                >
+                                    <i className="fas fa-external-link-alt"></i>
+                                </a>
+                            )}
+                        </div>
+                        
+                        {job.notes && (
+                            <div className={`mb-3 p-3 rounded-lg ${darkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
+                                <p className="text-sm">{job.notes}</p>
+                            </div>
+                        )}
+                        
+                        {(job.contactName || job.contactEmail) && (
+                            <div className="mb-4">
+                                <h4 className={`text-xs uppercase font-semibold mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    Contact Person
+                                </h4>
+                                <div>
+                                    {job.contactName && (
+                                        <p className={`flex items-center text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                            <i className="fas fa-user mr-2 opacity-70"></i> {job.contactName}
+                                        </p>
+                                    )}
+                                    {job.contactEmail && (
+                                        <p className={`flex items-center text-sm mt-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                            <i className="fas fa-envelope mr-2 opacity-70"></i> {job.contactEmail}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {job.nextSteps && (
+                            <div>
+                                <h4 className={`text-xs uppercase font-semibold mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    Next Steps
+                                </h4>
+                                <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                    <i className="fas fa-list-check mr-2 opacity-70"></i> {job.nextSteps}
+                                </p>
+                            </div>
+                        )}
+                        
+                        <div className="flex justify-end space-x-2 mt-4">
+                            <button
+                                onClick={() => onEdit(job)}
+                                className={`p-2 rounded-full ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-gray-100'}`}
+                                title="Edit"
+                            >
+                                <i className="fas fa-edit text-indigo-500"></i>
+                            </button>
+                            <button
+                                onClick={() => onDelete(job.id)}
+                                className={`p-2 rounded-full ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-gray-100'}`}
+                                title="Delete"
+                            >
+                                <i className="fas fa-trash text-red-500"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
